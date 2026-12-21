@@ -98,6 +98,7 @@ public struct MonitorAssistPaletteLayout: Equatable, Sendable {
     public static func fieldMonitorFootprint(
         _ geometry: FieldMonitorLayout, toolCount: Int, safeTop: Double, expanded: Bool
     ) -> MonitorRect {
+        if geometry.chrome == .cinema { return geometry.assists }
         let palette = fieldMonitor(geometry, toolCount: toolCount, safeTop: safeTop)
         return palette.layout.resolving(expanded: expanded)
             .anchored(leading: palette.frame.x, bottom: palette.frame.maxY)

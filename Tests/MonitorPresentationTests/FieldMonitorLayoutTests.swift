@@ -10,6 +10,8 @@ struct FieldMonitorLayoutTests {
                 let ordinary = FieldMonitorLayout(width: width, height: height, safeArea: safe)
                 #expect(live.picture == ordinary.picture)
                 #expect(live.chrome == .cinema)
+                #expect(MonitorAssistPaletteLayout.fieldMonitorFootprint(
+                    live, toolCount: 11, safeTop: 0, expanded: false) == live.assists)
                 #expect(live.lock.x >= inset)
                 #expect(live.settings.maxY < live.media.y)
                 #expect(live.media.maxY < live.record.y)

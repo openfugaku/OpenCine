@@ -343,16 +343,23 @@
 
   /// Camera telemetry supplies elapsed time. Unknown recording never displays Standby.
   public struct MonitorRecordingReadout: View {
+    @Environment(\.monitorChromeStyle) private var chrome
     @Environment(\.monitorPortraitPrimaryFit) private var primaryFit
     private let status: MonitorStatusPresentation
     public init(status: MonitorStatusPresentation) { self.status = status }
     public var body: some View {
       HStack(spacing: primaryFit?.recordingSpacing ?? 5) {
+        if chrome == .cinema {
+          Circle().fill(status.recording == true ? MonitorTheme.recording : MonitorTheme.secondary)
+            .frame(width: 7, height: 7)
+        }
         Text(status.recordingLabel + (primaryFit?.recordingSpacing == 0 ? " " : ""))
           .tracking(primaryFit?.tracking ?? 0)
           .foregroundStyle(status.recording == true ? MonitorTheme.recording : .white)
-        Text(status.elapsedLabel).tracking(primaryFit?.tracking ?? 0).foregroundStyle(
-          MonitorTheme.secondary)
+        if chrome != .cinema {
+          Text(status.elapsedLabel).tracking(primaryFit?.tracking ?? 0).foregroundStyle(
+            MonitorTheme.secondary)
+        }
       }
       .font(MonitorTheme.font(10, weight: .semibold)).monospacedDigit()
       .padding(.horizontal, primaryFit?.recordingPadding ?? 8).padding(.vertical, 4)

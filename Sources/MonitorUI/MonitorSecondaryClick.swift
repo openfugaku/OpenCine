@@ -120,7 +120,8 @@
 
         func body(content: Content) -> some View {
             #if targetEnvironment(macCatalyst)
-                content.background(MonitorSecondaryClickProbe(enabled: enabled, action: action))
+                // The probe registers window geometry only. It has no visual content.
+                content.background(MonitorSecondaryClickProbe(enabled: enabled, action: action).opacity(0))
             #else
                 content
             #endif

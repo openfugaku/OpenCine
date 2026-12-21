@@ -4,6 +4,12 @@
     import UIKit
 
     extension View {
+        public func cinemaPlate() -> some View {
+            let plate = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            return background(Color(white: 0.105).opacity(0.82), in: plate)
+                .overlay { plate.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
+        }
+
         /// Local text/icon shadows keep bright footage legible without copying
         /// or darkening the camera picture beneath an entire HUD row.
         public func monitorReadoutShadow() -> some View {
@@ -202,13 +208,13 @@
                         // Half-radius native approximation of the CSS bloom.
                         // `coreglow` changes the shadows, never the core opacity.
                         .shadow(
-                            color: Self.mix(
+                            color: standby ? .clear : Self.mix(
                                 MonitorTheme.color(0xE85A5E).opacity(0.9),
                                 MonitorTheme.recording.opacity(0.3), pulse),
                             radius: 6 + (2 - 6) * pulse
                         )
                         .shadow(
-                            color: MonitorTheme.recording.opacity(0.5 + (0.14 - 0.5) * pulse),
+                            color: MonitorTheme.recording.opacity(standby ? 0 : 0.5 + (0.14 - 0.5) * pulse),
                             radius: 13 + (4.5 - 13) * pulse)
                     if photo && !recording {
                         Circle().fill(Color.white).padding(12)

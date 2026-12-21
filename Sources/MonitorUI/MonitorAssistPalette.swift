@@ -125,7 +125,7 @@
             }
             .padding(.leading, 4)
             .frame(width: frame.width, height: frame.height)
-            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
+            .cinemaPlate()
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { gesture in
                 let delta = gesture.translation
@@ -239,7 +239,10 @@
             let fade: CGFloat = expanded ? 8 : 0
             return ScrollViewReader { proxy in
                 Group {
-                    if full.portrait {
+                    if full.portrait, labels == 0, !expanded, let favorite = items.first {
+                        // The collapsed favorite has no scroll offset or offscreen siblings.
+                        toolButton(favorite, index: 0, full: full, labels: labels)
+                    } else if full.portrait {
                         ScrollView(.vertical, showsIndicators: false) {
                             VStack(spacing: MonitorAssistPaletteLayout.spacing) {
                                 ForEach(Array(items.enumerated()), id: \.element.id) {

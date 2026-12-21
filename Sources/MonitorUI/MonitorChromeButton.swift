@@ -32,6 +32,9 @@
                     .frame(width: size.width, height: size.height)
                     .monitorGlass(in: shape)
                     .overlay {
+                        if chrome == .cinema && !active {
+                            shape.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false)
+                        }
                         if active {
                             shape.strokeBorder(MonitorTheme.accent.opacity(0.75), lineWidth: 1.5)
                                 .allowsHitTesting(false)

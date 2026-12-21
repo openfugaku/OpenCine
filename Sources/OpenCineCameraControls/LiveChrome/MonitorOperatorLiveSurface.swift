@@ -1041,7 +1041,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             portrait: layout.portrait, tablet: layout.tablet, excluded: cornerKeys)
             .padding(.horizontal, layout.chrome == .cinema ? 10 : 0)
             .frame(height: layout.chrome == .cinema ? layout.values.height : nil)
-            .background(.black.opacity(layout.chrome == .cinema ? 0.65 : 0), in: RoundedRectangle(cornerRadius: 14))
+            .background {
+                if layout.chrome == .cinema { Color.clear.cinemaPlate() }
+            }
             .modifier(ChromeEditableModifier<Host>(section: .cameraValues, mode: editing))
     }
     private var captureCorner: some View {
