@@ -81,6 +81,8 @@ public enum MonitorJoystickSize: String, CaseIterable, Sendable {
 /// strip, gear or media key on the picture. Desktop is Mac only, so it has no Kotlin twin.
 public enum MonitorChromeStyle: Equatable, Sendable {
     case device
+    /// Phone landscape with adjacent assist and camera strips and Record above DISP.
+    case cinema
     case desktop
 }
 
@@ -207,12 +209,15 @@ public struct FieldMonitorLayout: Equatable, Sendable {
         // Desktop: the title bar (the window's top safe area) and the status row under it.
         let titleBar = desktop ? max(0, min(h, safeArea.top.isFinite ? safeArea.top : 0)) : 0
         let desktopBand = desktop ? min(h - 1, titleBar + Self.desktopStatusRowHeight) : 0
-        self.chrome = chrome
         let valuesScale = Self.clampedInterfaceScale(interfaceScale)
         self.interfaceScale = valuesScale
         viewport = .init(width: w, height: h)
         portrait = !desktop && h > w
         tablet = Self.isLargeScreen(width: w, height: h)
+        // The original two strips need room for five camera values and a full-height rail.
+        let cinema = chrome == .cinema && !tablet && w >= 640 && h >= 320 && w > h
+            && (valueCount ?? 5) <= 5 && valuesScale == 1 && controlInset == 0
+        self.chrome = cinema ? .cinema : (desktop ? .desktop : .device)
         let rec = tablet ? 84.0 : 70.0
         let button = MonitorSystemButtonMetrics.side(tablet: tablet)
         let hasHome = safeArea.bottom > 0
@@ -323,67 +328,93 @@ public struct FieldMonitorLayout: Equatable, Sendable {
             // the full height (a phone), the status row stays on the picture itself.
             let anchor = aspect < Self.frameAspect && frame.height < h - 0.5 ? frame : picture
             system = .init()
-            let bottom = hasHome ? 16.0 : 12.0
-            record = .init(x: w - 10 - rec, y: h - bottom - rec, width: rec, height: rec)
-            // On the cutout edge DISP occupies the remaining band above REC.
-            // The trailing rail retains its horizontal center across rotation.
-            let cutoutHeight = safeArea.trailing >= 55 ? 112.0 : 124.0
-            let availableDisplayHeight =
-                safeArea.trailing > 0 && !tablet
-                ? record.y - 8 - (h + cutoutHeight) / 2 - 4 : button
-            let dispH = max(36, min(button, availableDisplayHeight))
-            display = .init(
-                x: record.midX - button / 2, y: record.y - 8 - dispH, width: button, height: dispH)
-            let hasCutout = max(safeArea.leading, safeArea.trailing) > 0
-            // Physical phone corners clip controls authored flush to the edge.
-            // Move their cluster down without applying iPad window exclusions
-            // or shifting the picture, status actions or bottom camera values.
-            let cornerClearance = hasCutout && !tablet ? h * 0.025 : 0
-            let cornerTop =
-                (tablet ? 12.0 : (hasCutout ? 8.0 : 52.0)) + controlInset + cornerClearance
-            let deviceSettings = MonitorRect(
-                x: tablet ? w - 14 - button * 2 - Self.settingsMediaGap : record.midX - button / 2,
-                y: cornerTop, width: button, height: button)
-            let deviceLock = MonitorRect(x: 18, y: cornerTop, width: button, height: button)
-            settings = desktop ? .init() : deviceSettings
-            media =
-                desktop
-                ? .init()
-                : .init(
-                    x: tablet ? deviceSettings.maxX + Self.settingsMediaGap : deviceSettings.x,
-                    y: tablet ? cornerTop : deviceSettings.maxY + Self.settingsMediaGap, width: button,
-                    height: button)
-            lock = desktop ? .init() : deviceLock
-            gauges =
-                desktop
-                ? .init()
-                : .init(
-                    x: 18, y: deviceLock.maxY + Self.landscapeGaugeGap(tablet: tablet),
-                    width: tablet ? 64 : 58, height: tablet ? 76 : 68)
-            telemetry = gauges
-            // Keep the full 44pt touch target inside the screen. A 35pt band
-            // centred at 21.5pt put its accessibility bounds above the window,
-            // causing automatic hit-point selection to miss the top buttons.
-            status =
-                desktop
-                ? .init(x: 0, y: titleBar, width: w, height: Self.desktopStatusRowHeight)
-                : .init(
-                    x: max(77, anchor.x + 12), y: (tablet ? 4 : 0) + controlInset,
-                    width: deviceSettings.x - max(77, anchor.x + 12) - 12, height: tablet ? 46 : 44)
-            let side = 14 + rec + 28
-            let valuesH = showsValues ? 43.0 * valuesScale : 0
-            let bottomPad = Self.landscapeBottomClearance(safeBottom: safeArea.bottom)
-            let valuesY = h - bottomPad - valuesH
-            values = .init(
-                x: side, y: valuesY + 4,
-                width: w - side * 2, height: valuesH)
-            floor = valuesY - 8
-            let assistHeight =
-                button * 2 + MonitorAssistPaletteLayout.padding * 2
-                + MonitorAssistPaletteLayout.spacing
-            assists = .init(
-                x: 18, y: h - bottomPad - assistHeight,
-                width: button + MonitorAssistPaletteLayout.horizontalInsets, height: assistHeight)
+            if cinema {
+                // Fit the picture first. Insets move controls clear of either cutout without
+                // shrinking the feed or shifting the focus coordinate space.
+                let left = max(20, safeArea.leading)
+                let right = w - max(20, safeArea.trailing)
+                let rail = right - rec / 2
+                let bottom = h - max(12, safeArea.bottom)
+                let band = 52.0
+                let key = min(54, max(44, (bottom - band - rec - 48) / 3))
+                let gap = min(18, (bottom - band - rec - 3 * key - 12) / 4)
+                settings = .init(x: rail - key / 2, y: 12, width: key, height: key)
+                media = .init(x: settings.x, y: settings.maxY + gap, width: key, height: key)
+                record = .init(x: right - rec, y: media.maxY + gap, width: rec, height: rec)
+                display = .init(x: record.x, y: record.maxY + gap, width: rec, height: key)
+                lock = .init(x: left, y: settings.y, width: 44, height: 44)
+                gauges = .init(x: left, y: lock.maxY + 8, width: 58, height: 68)
+                telemetry = gauges
+                let inset = max(lock.maxX + 10, w - record.x + 10)
+                status = .init(x: inset, y: 10, width: w - 2 * inset, height: 44)
+                let split = min(left + (right - left) * 0.47, right - 300)
+                assists = .init(x: left, y: bottom - band, width: split - left - 4, height: band)
+                values = .init(x: split + 4, y: assists.y, width: right - split - 4,
+                    height: showsValues ? band : 0)
+                floor = assists.y - 8
+            } else {
+                let bottom = hasHome ? 16.0 : 12.0
+                record = .init(x: w - 10 - rec, y: h - bottom - rec, width: rec, height: rec)
+                // On the cutout edge DISP occupies the remaining band above REC.
+                // The trailing rail retains its horizontal center across rotation.
+                let cutoutHeight = safeArea.trailing >= 55 ? 112.0 : 124.0
+                let availableDisplayHeight =
+                    safeArea.trailing > 0 && !tablet
+                    ? record.y - 8 - (h + cutoutHeight) / 2 - 4 : button
+                let dispH = max(36, min(button, availableDisplayHeight))
+                display = .init(
+                    x: record.midX - button / 2, y: record.y - 8 - dispH, width: button, height: dispH)
+                let hasCutout = max(safeArea.leading, safeArea.trailing) > 0
+                // Physical phone corners clip controls authored flush to the edge.
+                // Move their cluster down without applying iPad window exclusions
+                // or shifting the picture, status actions or bottom camera values.
+                let cornerClearance = hasCutout && !tablet ? h * 0.025 : 0
+                let cornerTop =
+                    (tablet ? 12.0 : (hasCutout ? 8.0 : 52.0)) + controlInset + cornerClearance
+                let deviceSettings = MonitorRect(
+                    x: tablet ? w - 14 - button * 2 - Self.settingsMediaGap : record.midX - button / 2,
+                    y: cornerTop, width: button, height: button)
+                let deviceLock = MonitorRect(x: 18, y: cornerTop, width: button, height: button)
+                settings = desktop ? .init() : deviceSettings
+                media =
+                    desktop
+                    ? .init()
+                    : .init(
+                        x: tablet ? deviceSettings.maxX + Self.settingsMediaGap : deviceSettings.x,
+                        y: tablet ? cornerTop : deviceSettings.maxY + Self.settingsMediaGap, width: button,
+                        height: button)
+                lock = desktop ? .init() : deviceLock
+                gauges =
+                    desktop
+                    ? .init()
+                    : .init(
+                        x: 18, y: deviceLock.maxY + Self.landscapeGaugeGap(tablet: tablet),
+                        width: tablet ? 64 : 58, height: tablet ? 76 : 68)
+                telemetry = gauges
+                // Keep the full 44pt touch target inside the screen. A 35pt band
+                // centred at 21.5pt put its accessibility bounds above the window,
+                // causing automatic hit-point selection to miss the top buttons.
+                status =
+                    desktop
+                    ? .init(x: 0, y: titleBar, width: w, height: Self.desktopStatusRowHeight)
+                    : .init(
+                        x: max(77, anchor.x + 12), y: (tablet ? 4 : 0) + controlInset,
+                        width: deviceSettings.x - max(77, anchor.x + 12) - 12, height: tablet ? 46 : 44)
+                let side = 14 + rec + 28
+                let valuesH = showsValues ? 43.0 * valuesScale : 0
+                let bottomPad = Self.landscapeBottomClearance(safeBottom: safeArea.bottom)
+                let valuesY = h - bottomPad - valuesH
+                values = .init(
+                    x: side, y: valuesY + 4,
+                    width: w - side * 2, height: valuesH)
+                floor = valuesY - 8
+                let assistHeight =
+                    button * 2 + MonitorAssistPaletteLayout.padding * 2
+                    + MonitorAssistPaletteLayout.spacing
+                assists = .init(
+                    x: 18, y: h - bottomPad - assistHeight,
+                    width: button + MonitorAssistPaletteLayout.horizontalInsets, height: assistHeight)
+            }
             stick = .init(
                 x: w - max(16 + rec + 12, safeArea.trailing + 6) - stickSide,
                 y: floor - stickSide, width: stickSide, height: stickSide)

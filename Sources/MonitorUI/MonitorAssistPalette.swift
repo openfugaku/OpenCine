@@ -37,6 +37,8 @@
     public struct MonitorAssistPalette<Icon: View>: View {
         private let tools: [MonitorToolItem]
         private let layout: MonitorAssistPaletteLayout
+        private let strip: MonitorRect?
+        @State private var page = 0
         private let usageSeed: [String: Int]
         private let onToggle: (String) -> Void
         private let onOptions: (String) -> Void
@@ -55,7 +57,7 @@
         @Environment(\.monitorHDRChromeGain) private var hdrGain
 
         public init(
-            tools: [MonitorToolItem], layout: MonitorAssistPaletteLayout,
+            tools: [MonitorToolItem], layout: MonitorAssistPaletteLayout, strip: MonitorRect? = nil,
             usageSeed: [String: Int] = [:],
             usage: Binding<MonitorToolUsage>,
             expanded: Binding<Bool>, onToggle: @escaping (String) -> Void,
@@ -67,6 +69,7 @@
         ) {
             self.tools = tools
             self.layout = layout
+            self.strip = strip
             self.usageSeed = usageSeed
             _usage = usage
             _expanded = expanded
@@ -79,6 +82,60 @@
         }
 
         public var body: some View {
+            if let strip {
+                horizontalStrip(strip)
+            } else {
+                expandingPalette
+            }
+        }
+
+        // Keep each tool a full touch target even on a compact phone. The arrow cycles
+        // pages, and a swipe moves one page in either direction without opening a drawer.
+        private func horizontalStrip(_ frame: MonitorRect) -> some View {
+            let count = max(1, Int((frame.width - 48) / 48))
+            let pages = max(1, (tools.count + count - 1) / count)
+            let index = min(page, pages - 1)
+            let visible = tools.dropFirst(index * count).prefix(count)
+            let width = (frame.width - (pages > 1 ? 44 : 0) - 4) / Double(count)
+            return HStack(spacing: 0) {
+                ForEach(visible) { tool in
+                    interactive(tool, shown: 1) {
+                        VStack(spacing: 2) {
+                            icon(tool.id).frame(width: 23, height: 23)
+                            Text(tool.title).font(MonitorTheme.font(8, weight: .semibold))
+                                .tracking(0.6).lineLimit(1).minimumScaleFactor(0.65)
+                        }
+                        .foregroundStyle(tool.enabled ? Color.orange : Color.white.opacity(0.85))
+                        .frame(width: width, height: frame.height - 6)
+                        .background(.orange.opacity(tool.enabled ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
+                    }
+                }
+                Spacer(minLength: 0)
+                if pages > 1 {
+                    Button { page = (index + 1) % pages } label: {
+                        Image(systemName: index == pages - 1 ? "chevron.backward.2" : "chevron.forward")
+                            .font(.system(size: 14, weight: .bold)).foregroundStyle(.orange)
+                            .frame(width: 44, height: frame.height).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(localized("More tools"))
+                    .accessibilityIdentifier(accessibilityPrefix + ".next")
+                }
+            }
+            .padding(.leading, 4)
+            .frame(width: frame.width, height: frame.height)
+            .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { gesture in
+                let delta = gesture.translation
+                guard abs(delta.width) > abs(delta.height) else { return }
+                page = max(0, min(pages - 1, index + (delta.width < 0 ? 1 : -1)))
+            })
+            .onAppear { expanded = false }
+        }
+
+        private var expandingPalette: some View {
             let compact = layout.resolving(expanded: false)
             let full = layout.resolving(expanded: true)
             let t = min(1, max(0, progress))
@@ -382,6 +439,12 @@
                 in: RoundedRectangle(cornerRadius: 9)
             )
             .contentShape(Rectangle())
+            return interactive(tool, shown: shown) { label }
+        }
+
+        private func interactive<Label: View>(_ tool: MonitorToolItem, shown: Double,
+            @ViewBuilder content: () -> Label) -> some View {
+            let label = content()
             return Group {
                 if tool.hasOptions {
                     label.gesture(

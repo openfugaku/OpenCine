@@ -643,6 +643,7 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             }, panels: { panelsChrome },
             cover: { EmptyView() }, recovery: { EmptyView() })
             .environment(host).environment(\.interfaceLocked, locked)
+            .environment(\.monitorChromeStyle, layout.chrome)
             .coordinateSpace(name: ChromeEditSpace.name).coordinateSpace(name: LiveCanvasSpace.name)
             .onPreferenceChange(MonitorReferenceDividerGeometryKey.self) { referenceDivider = $0 }
             // The scroll wheel on the camera values in a Mac window; nothing on a phone or tablet.
@@ -1038,6 +1039,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
             source: captureSource, enabled: presentationAdmitted, commandEnabled: !readOnly,
             currentSource: { current(identity) }, coordinateSpace: ChromeEditSpace.name,
             portrait: layout.portrait, tablet: layout.tablet, excluded: cornerKeys)
+            .padding(.horizontal, layout.chrome == .cinema ? 10 : 0)
+            .frame(height: layout.chrome == .cinema ? layout.values.height : nil)
+            .background(.black.opacity(layout.chrome == .cinema ? 0.65 : 0), in: RoundedRectangle(cornerRadius: 14))
             .modifier(ChromeEditableModifier<Host>(section: .cameraValues, mode: editing))
     }
     private var captureCorner: some View {
@@ -1195,8 +1199,9 @@ where Host.ChromeSection == MonitorDisplayChrome.Section, Host.ChromeMode == Mon
         }
         if mounts(.toolBar), !command {
             let items = trayTools
-            let (metrics, frame) = MonitorAssistPaletteLayout.fieldMonitor(layout, toolCount: items.count, safeTop: safeArea.top)
-            MonitorAssistPalette(tools: items, layout: metrics,
+            let (metrics, palette) = MonitorAssistPaletteLayout.fieldMonitor(layout, toolCount: items.count, safeTop: safeArea.top)
+            let frame = layout.chrome == .cinema ? layout.assists : palette
+            MonitorAssistPalette(tools: items, layout: metrics, strip: layout.chrome == .cinema ? frame : nil,
                 usageSeed: assists.usageSeed, usage: assists.usage, expanded: $expanded,
                 onToggle: toggleTrayTool, onOptions: openOptions) { id in
                     if let tool = tools.first(where: { $0.rawValue == id })?.sharedTool { MonitorAssistToolGlyph(tool: tool, size: nil) }

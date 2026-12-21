@@ -106,6 +106,21 @@
             }
           }
           .monitorReadoutShadow()
+        } else if layout.chrome == .cinema {
+          HStack(spacing: 14) {
+            if showsRecording || showsTimecode {
+              MonitorTakeReadout(layout: layout, status: status, showsRecording: showsRecording,
+                showsTimecode: showsTimecode, clock: clock)
+            }
+            format()
+            color()
+            mode()
+            storage()
+            if cornerShown { corner() }
+          }
+          .padding(.horizontal, 14)
+          .frame(height: layout.status.height)
+          .background(.black.opacity(0.56), in: Capsule())
         } else {
           // Each readout group takes the readout shadow once. The corner's tiles are camera
           // value readouts that already carry it (`MonitorReadout`), as the strip's do, so the
