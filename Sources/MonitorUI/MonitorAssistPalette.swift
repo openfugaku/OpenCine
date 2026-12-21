@@ -135,7 +135,7 @@
             .onAppear { expanded = false }
         }
 
-        private var expandingPalette: some View {
+        @ViewBuilder private var expandingPalette: some View {
             let compact = layout.resolving(expanded: false)
             let full = layout.resolving(expanded: true)
             let t = min(1, max(0, progress))
