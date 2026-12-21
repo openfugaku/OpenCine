@@ -4,6 +4,12 @@
     import UIKit
 
     extension View {
+        public func cinemaPlate() -> some View {
+            let plate = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            return background(Color(white: 0.105).opacity(0.82), in: plate)
+                .overlay { plate.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
+        }
+
         /// Local text/icon shadows keep bright footage legible without copying
         /// or darkening the camera picture beneath an entire HUD row.
         public func monitorReadoutShadow() -> some View {
@@ -39,6 +45,7 @@
     public struct MonitorReadout<Value: View>: View {
         private let label: String
         private let active: Bool
+        @Environment(\.monitorChromeStyle) private var chrome
         private let wholeCaption: Bool
         private let value: Value
         @Environment(\.monitorHDRChromeGain) private var hdrGain
@@ -59,17 +66,19 @@
             let valueSize = CGFloat(MonitorReadoutTypography.valueSize(tablet: tablet))
             let ink = active ? MonitorTheme.edrAccent(gain: hdrGain) : MonitorTheme.edrText(gain: hdrGain)
             let caption = active ? MonitorTheme.edrAccent(gain: hdrGain) : MonitorTheme.edrMuted(gain: hdrGain)
-            VStack(spacing: 4) {
-                value.font(MonitorTheme.font(valueSize, weight: .medium))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-                    .foregroundStyle(ink)
-                Text(label).font(
+            let title = Text(label).font(
                     MonitorTheme.font(
                         CGFloat(MonitorReadoutTypography.labelSize), weight: .semibold)
                 ).tracking(CGFloat(MonitorReadoutTypography.labelTracking))
                     .foregroundStyle(caption)
                     .lineLimit(1)
                     .fixedSize(horizontal: wholeCaption, vertical: false)
+            VStack(spacing: 4) {
+                if chrome == .cinema { title }
+                value.font(MonitorTheme.font(valueSize, weight: .medium))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                    .foregroundStyle(ink)
+                if chrome != .cinema { title }
             }
             .monitorReadoutShadow()
             .padding(.horizontal, 4)
@@ -174,6 +183,7 @@
     }
 
     public struct MonitorRecordLamp: View {
+        @Environment(\.monitorChromeStyle) private var chrome
         public var diameter: CGFloat
         public var recording: Bool
         public var photo: Bool
@@ -184,26 +194,27 @@
             self.photo = photo
         }
         public var body: some View {
-            let coreSize = recording ? ((diameter - 10) * 0.52).rounded() : 0
+            let standby = chrome == .cinema && !photo && !recording
+            let coreSize = recording ? ((diameter - 10) * 0.52).rounded() : (standby ? diameter - 10 : 0)
             MonitorDecorativePulse(period: MonitorMotion.recPulseDuration, enabled: recording) {
                 pulse in
                 ZStack {
                     Circle().strokeBorder(photo ? Color.white : MonitorTheme.recording, lineWidth: 4.5)
                         .padding(5)
-                    RoundedRectangle(cornerRadius: (coreSize * 0.24).rounded())
+                    RoundedRectangle(cornerRadius: standby ? coreSize / 2 : (coreSize * 0.24).rounded())
                         .fill(MonitorTheme.recording)
                         .frame(width: coreSize, height: coreSize)
                         .animation(MonitorMotion.recShape(reduceMotion), value: recording)
                         // Half-radius native approximation of the CSS bloom.
                         // `coreglow` changes the shadows, never the core opacity.
                         .shadow(
-                            color: Self.mix(
+                            color: standby ? .clear : Self.mix(
                                 MonitorTheme.color(0xE85A5E).opacity(0.9),
                                 MonitorTheme.recording.opacity(0.3), pulse),
                             radius: 6 + (2 - 6) * pulse
                         )
                         .shadow(
-                            color: MonitorTheme.recording.opacity(0.5 + (0.14 - 0.5) * pulse),
+                            color: MonitorTheme.recording.opacity(standby ? 0 : 0.5 + (0.14 - 0.5) * pulse),
                             radius: 13 + (4.5 - 13) * pulse)
                     if photo && !recording {
                         Circle().fill(Color.white).padding(12)
@@ -232,6 +243,7 @@
 
     public struct MonitorClock: View {
         private let clock: String?
+        @Environment(\.monitorChromeStyle) private var chrome
         private let placeholder: String
         private let fontSize: CGFloat
         public init(_ clock: String?, placeholder: String = MonitorTimecodeFormat.placeholder(frames: false),
@@ -244,7 +256,7 @@
             let displayed = clock ?? placeholder
             let components = MonitorTimecodeFormat.accentComponents(in: displayed)
             (Text(components.base).foregroundColor(.white)
-                + Text(components.accent).foregroundColor(MonitorTheme.accent))
+                + Text(components.accent).foregroundColor(chrome == .cinema ? .orange : MonitorTheme.accent))
                 .font(MonitorTheme.font(fontSize, weight: .medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.65)
                 .accessibilityLabel(clock.map { "Timecode \($0)" } ?? localized("Timecode not available"))

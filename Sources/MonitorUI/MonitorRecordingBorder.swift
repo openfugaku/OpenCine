@@ -15,10 +15,17 @@ public struct MonitorRecordingBorder: View {
         // Core Animation owns the pulse: the render server animates opacity with
         // no per-step app or SwiftUI work for the whole take (a SwiftUI timeline
         // here cost about a third of the app's CPU while recording).
-        MonitorRecordingBorderLayer(
-            cornerRadius: cornerRadius, color: UIColor(MonitorTheme.recording),
-            pulsing: isVisible && scenePhase == .active && !reduceMotion
-        )
+        Group {
+            if scenePhase != .active {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(MonitorTheme.recording, lineWidth: Self.lineWidth)
+            } else {
+                MonitorRecordingBorderLayer(
+                    cornerRadius: cornerRadius, color: UIColor(MonitorTheme.recording),
+                    pulsing: isVisible && !reduceMotion
+                )
+            }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

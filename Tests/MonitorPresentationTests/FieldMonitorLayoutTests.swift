@@ -2,6 +2,38 @@ import MonitorPresentation
 import Testing
 
 struct FieldMonitorLayoutTests {
+    @Test func cinemaKeepsPictureAndFitsBothStrips() {
+        for (width, height) in [(667.0, 375.0), (812, 375), (874, 402), (956, 440)] {
+            for inset in [0.0, 47, 62] {
+                let safe = MonitorSafeArea(leading: inset, bottom: inset == 0 ? 0 : 21, trailing: inset)
+                let live = FieldMonitorLayout(width: width, height: height, safeArea: safe, chrome: .cinema)
+                let ordinary = FieldMonitorLayout(width: width, height: height, safeArea: safe)
+                #expect(live.picture == ordinary.picture)
+                #expect(live.chrome == .cinema)
+                #expect(MonitorAssistPaletteLayout.fieldMonitorFootprint(
+                    live, toolCount: 11, safeTop: 0, expanded: false) == live.assists)
+                #expect(live.lock.x >= inset)
+                #expect(live.settings.maxY < live.media.y)
+                #expect(live.media.maxY < live.record.y)
+                #expect(live.record.maxY < live.display.y)
+                #expect(live.record.maxX <= width - inset)
+                #expect(live.display.maxY < live.values.y)
+                #expect(live.assists.maxX < live.values.x)
+                #expect(live.assists.y == live.values.y)
+                #expect(live.values.maxY <= height - safe.bottom)
+                #expect(live.values.width >= 5 * 44)
+                #expect(live.status.maxX < live.record.x)
+            }
+        }
+    }
+
+    @Test func cinemaFallsBackForPortraitTabletAndCrowdedValues() {
+        for (width, height, count) in [(402.0, 874.0, 5), (1194, 834, 5), (874, 402, 6), (568, 320, 5)] {
+            let standard = FieldMonitorLayout(width: width, height: height, valueCount: count)
+            #expect(FieldMonitorLayout(width: width, height: height, valueCount: count, chrome: .cinema) == standard)
+        }
+    }
+
     /// Same table as Kotlin `MonitorLayoutPolicyTest`: three per row on a portrait phone,
     /// one row elsewhere.
     @Test(arguments: [

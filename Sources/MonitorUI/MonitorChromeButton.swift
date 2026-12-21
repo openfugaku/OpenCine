@@ -1,10 +1,12 @@
 #if os(iOS)
+    import MonitorPresentation
     import SwiftUI
 
     /// The floating system control shared by monitor shells. Layout supplies
     /// the visible size; the widget owns its glass, shape, state and press style.
     /// Camera actions and haptics remain with the caller.
     public struct MonitorChromeButton<Label: View>: View {
+        @Environment(\.monitorChromeStyle) private var chrome
         private let title: String
         private let size: CGSize
         private let active: Bool
@@ -24,13 +26,16 @@
         }
 
         public var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: chrome == .cinema ? size.height / 2 : 14, style: .continuous)
             Button(action: action) {
                 label
                     .foregroundStyle(active ? MonitorTheme.accent : MonitorTheme.text.opacity(0.86))
                     .frame(width: size.width, height: size.height)
                     .monitorGlass(in: shape)
                     .overlay {
+                        if chrome == .cinema && !active {
+                            shape.strokeBorder(.white.opacity(0.12)).allowsHitTesting(false)
+                        }
                         if active {
                             shape.strokeBorder(MonitorTheme.accent.opacity(0.75), lineWidth: 1.5)
                                 .allowsHitTesting(false)

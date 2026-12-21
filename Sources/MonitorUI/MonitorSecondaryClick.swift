@@ -115,12 +115,19 @@
     }
 
     private struct MonitorSecondaryClickModifier: ViewModifier {
+        @Environment(\.scenePhase) private var phase
         let enabled: Bool
         let action: () -> Void
 
         func body(content: Content) -> some View {
             #if targetEnvironment(macCatalyst)
-                content.background(MonitorSecondaryClickProbe(enabled: enabled, action: action))
+                content.background {
+                    // Register only in an interactive window. Keep the probe at full
+                    // opacity: the router rejects transparent views and their descendants.
+                    if phase == .active && enabled {
+                        MonitorSecondaryClickProbe(enabled: enabled, action: action)
+                    }
+                }
             #else
                 content
             #endif
